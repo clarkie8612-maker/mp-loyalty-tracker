@@ -1,0 +1,29 @@
+name: Daily Data Refresh & App Keep-Alive
+on:
+schedule:
+# Runs every day at 07:00 UTC (before London market open)
+- cron: "0 7 * * *"
+workflow_dispatch:
+jobs:
+ping-and-verify:
+runs-on: ubuntu-latest
+steps:
+- name: Checkout repository
+uses: actions/checkout@v4
+- name: Verify UK Parliament APIs are reachable
+run: |
+echo "Checking UK Parliament Members API..."
+curl -fsS --max-time 20 "https://members-api.parliament.uk/api/Members/Search?PartyId=15&IsCurrentMember=true&take=1" > /dev/null
+echo "Checking UK Parliament Commons Votes API..."
+curl -fsS --max-time 20 "https://commonsvotes-api.parliament.uk/data/divisions.json/search?take=1" > /dev/null
+echo "All upstream parliamentary endpoints are healthy."
+- name: Ping deployed Streamlit Community Cloud app (optional)
+env:
+STREAMLIT_APP_URL: ${{ secrets.STREAMLIT_APP_URL }}
+run: |
+if [ -n "$STREAMLIT_APP_URL" ]; then
+echo "Pinging $STREAMLIT_APP_URL ..."
+curl -fsSL --max-time 30 "$STREAMLIT_APP_URL" > /dev/null || echo "App ping returned non-200 (may be waking up)."
+else
+echo "No STREAMLIT_APP_URL secret configured. Add it in GitHub Repo Settings -> Secrets and variables -> Actions to enable wake-up pings."
+fi
